@@ -17,9 +17,18 @@ fn main() {
         }))
         .insert_resource(ClearColor(BACKGROUND_COLOR))
         .add_systems(Startup, hello)
+        .add_systems(Update, frame_log)
         .run();
 }
 
 fn hello() {
     info!("Hello from a Startup system!");
+}
+
+/// Counts frames and logs every 60th one.
+fn frame_log(mut frames: Local<u32>) {
+    *frames += 1;
+    if frames.is_multiple_of(60) {
+        info!("Update has run {} times", *frames);
+    }
 }
