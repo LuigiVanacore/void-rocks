@@ -35,7 +35,7 @@ fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn((
         Player,
         // The sprite is already blue: no tint needed.
-        Sprite::from_image(asset_server.load("sprites/shipp.png")),
+        Sprite::from_image(asset_server.load("sprites/ship.png")),
         Transform::from_xyz(0.0, 0.0, SHIP_Z).with_scale(Vec3::splat(SHIP_SCALE)),
     ));
 }
