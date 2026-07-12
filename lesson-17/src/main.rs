@@ -41,8 +41,6 @@ fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 }
 
-fn spin_ship(mut query: Query<&mut Transform, With<Player>>) {
-    for mut transform in &mut query {
-        transform.rotate_z(0.05);
-    }
+fn spin_ship(mut transform: Single<&mut Transform, With<Player>>) {
+    transform.rotate_z(0.05);
 }
