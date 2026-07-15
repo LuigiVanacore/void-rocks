@@ -1,0 +1,47 @@
+use bevy::prelude::*;
+
+/// Same color as the tiled background (`sprites/background.png`),
+/// so nothing flashes while that image is still loading.
+const BACKGROUND_COLOR: Color = Color::srgb_u8(0x3A, 0x2E, 0x3F); // #3A2E3F
+
+const SHIP_SCALE: f32 = 0.6;
+const SHIP_Z: f32 = 2.0;
+const SHIP_ROTATION_SPEED: f32 = 4.0; // radians per second
+
+/// Marker for the player ship.
+#[derive(Component)]
+struct Player;
+
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "Void Rocks".into(),
+                resolution: (1280, 720).into(),
+                resizable: false,
+                ..default()
+            }),
+            ..default()
+        }))
+        .insert_resource(ClearColor(BACKGROUND_COLOR))
+        .add_systems(Startup, (spawn_camera, spawn_ship))
+        .add_systems(Update, spin_ship)
+        .run();
+}
+
+fn spawn_camera(mut commands: Commands) {
+    commands.spawn(Camera2d);
+}
+
+fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
+    commands.spawn((
+        Player,
+        // The sprite is already blue: no tint needed.
+        Sprite::from_image(asset_server.load("sprites/ship.png")),
+        Transform::from_xyz(0.0, 0.0, SHIP_Z).with_scale(Vec3::splat(SHIP_SCALE)),
+    ));
+}
+
+fn spin_ship(time: Res<Time>, mut transform: Single<&mut Transform, With<Player>>) {
+    transform.rotate_z(SHIP_ROTATION_SPEED * time.delta_secs());
+}
