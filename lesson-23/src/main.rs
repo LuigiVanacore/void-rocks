@@ -1,0 +1,70 @@
+use bevy::prelude::*;
+
+/// Same color as the tiled background (`sprites/background.png`),
+/// so nothing flashes while that image is still loading.
+const BACKGROUND_COLOR: Color = Color::srgb_u8(0x3A, 0x2E, 0x3F); // #3A2E3F
+
+const SHIP_SCALE: f32 = 0.6;
+const SHIP_Z: f32 = 2.0;
+const SHIP_ROTATION_SPEED: f32 = 4.0; // radians per second
+
+/// Linear velocity, in pixels per second.
+#[derive(Component, Default, Debug, Clone, Copy)]
+struct Velocity(Vec2);
+
+/// Marker for the player ship.
+#[derive(Component)]
+struct Player;
+
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "Void Rocks".into(),
+                resolution: (1280, 720).into(),
+                resizable: false,
+                ..default()
+            }),
+            ..default()
+        }))
+        .insert_resource(ClearColor(BACKGROUND_COLOR))
+        .add_systems(Startup, (spawn_camera, spawn_ship))
+        .add_systems(Update, (rotate_ship, apply_velocity))
+        .run();
+}
+
+fn spawn_camera(mut commands: Commands) {
+    commands.spawn(Camera2d);
+}
+
+fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
+    commands.spawn((
+        Player,
+        // The sprite is already blue: no tint needed.
+        Sprite::from_image(asset_server.load("sprites/ship.png")),
+        Transform::from_xyz(0.0, 0.0, SHIP_Z).with_scale(Vec3::splat(SHIP_SCALE)),
+        Velocity(Vec2::new(60.0, 0.0)),
+    ));
+}
+
+fn rotate_ship(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    mut transform: Single<&mut Transform, With<Player>>,
+) {
+    let mut direction = 0.0;
+    if keys.any_pressed([KeyCode::ArrowLeft, KeyCode::KeyA]) {
+        direction += 1.0;
+    }
+    if keys.any_pressed([KeyCode::ArrowRight, KeyCode::KeyD]) {
+        direction -= 1.0;
+    }
+    transform.rotate_z(direction * SHIP_ROTATION_SPEED * time.delta_secs());
+}
+
+fn apply_velocity(time: Res<Time>, mut query: Query<(&Velocity, &mut Transform)>) {
+    let dt = time.delta_secs();
+    for (velocity, mut transform) in &mut query {
+        transform.translation += velocity.0.extend(0.0) * dt;
+    }
+}
