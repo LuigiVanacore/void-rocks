@@ -7,6 +7,9 @@ const BACKGROUND_COLOR: Color = Color::srgb_u8(0x3A, 0x2E, 0x3F); // #3A2E3F
 const SHIP_SCALE: f32 = 0.6;
 const SHIP_Z: f32 = 2.0;
 const SHIP_ROTATION_SPEED: f32 = 4.0; // radians per second
+const SHIP_THRUST: f32 = 450.0; // pixels per second squared
+const SHIP_MAX_SPEED: f32 = 420.0; // pixels per second
+const SHIP_DRAG: f32 = 0.8; // exponential decay rate, per second
 
 /// Linear velocity, in pixels per second.
 #[derive(Component, Default, Debug, Clone, Copy)]
@@ -29,7 +32,7 @@ fn main() {
         }))
         .insert_resource(ClearColor(BACKGROUND_COLOR))
         .add_systems(Startup, (spawn_camera, spawn_ship))
-        .add_systems(Update, (rotate_ship, apply_velocity))
+        .add_systems(Update, (rotate_ship, thrust_ship, apply_velocity))
         .run();
 }
 
@@ -43,7 +46,7 @@ fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
         // The sprite is already blue: no tint needed.
         Sprite::from_image(asset_server.load("sprites/ship.png")),
         Transform::from_xyz(0.0, 0.0, SHIP_Z).with_scale(Vec3::splat(SHIP_SCALE)),
-        Velocity(Vec2::new(60.0, 0.0)),
+        Velocity::default(),
     ));
 }
 
@@ -60,6 +63,25 @@ fn rotate_ship(
         direction -= 1.0;
     }
     transform.rotate_z(direction * SHIP_ROTATION_SPEED * time.delta_secs());
+}
+
+fn thrust_ship(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    ship: Single<(&Transform, &mut Velocity), With<Player>>,
+) {
+    let (transform, mut velocity) = ship.into_inner();
+    let dt = time.delta_secs();
+
+    if keys.any_pressed([KeyCode::ArrowUp, KeyCode::KeyW]) {
+        // The ship sprite points up, so "forward" is the transform's up direction.
+        let forward = transform.up().truncate();
+        velocity.0 += forward * SHIP_THRUST * dt;
+        velocity.0 = velocity.0.clamp_length_max(SHIP_MAX_SPEED);
+    }
+
+    // Drag slows the ship down. Using exp() keeps it frame-rate independent.
+    velocity.0 *= (-SHIP_DRAG * dt).exp();
 }
 
 fn apply_velocity(time: Res<Time>, mut query: Query<(&Velocity, &mut Transform)>) {
