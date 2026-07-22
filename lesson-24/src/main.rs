@@ -17,6 +17,8 @@ const SHIP_DRAG: f32 = 0.8; // exponential decay rate, per second
 /// The flame hangs from the tail, at the bottom edge of the sprite.
 const FLAME_OFFSET_Y: f32 = -34.0;
 const FLAME_SCALE: f32 = 1.1;
+/// How much the flame length changes while flickering (+/-).
+const FLAME_FLICKER: f32 = 0.2;
 
 /// Linear velocity, in pixels per second.
 #[derive(Component, Default, Debug, Clone, Copy)]
@@ -66,6 +68,7 @@ fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
             Anchor::TOP_CENTER,
             // Slightly behind the ship (negative z).
             Transform::from_xyz(0.0, FLAME_OFFSET_Y, -0.1).with_scale(Vec3::splat(FLAME_SCALE)),
+            Visibility::Hidden,
         )],
     ));
 }
@@ -89,19 +92,33 @@ fn thrust_ship(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     ship: Single<(&Transform, &mut Velocity), With<Player>>,
+    flame: Single<(&mut Visibility, &mut Transform), (With<Flame>, Without<Player>)>,
 ) {
     let (transform, mut velocity) = ship.into_inner();
+    let (mut flame_visibility, mut flame_transform) = flame.into_inner();
     let dt = time.delta_secs();
+    let thrusting = keys.any_pressed([KeyCode::ArrowUp, KeyCode::KeyW]);
 
-    if keys.any_pressed([KeyCode::ArrowUp, KeyCode::KeyW]) {
+    if thrusting {
         // The ship sprite points up, so "forward" is the transform's up direction.
         let forward = transform.up().truncate();
         velocity.0 += forward * SHIP_THRUST * dt;
         velocity.0 = velocity.0.clamp_length_max(SHIP_MAX_SPEED);
+
+        // A random length every frame makes the flame flicker.
+        let flicker = rand::random_range(1.0 - FLAME_FLICKER..1.0 + FLAME_FLICKER);
+        flame_transform.scale.y = FLAME_SCALE * flicker;
     }
 
     // Drag slows the ship down. Using exp() keeps it frame-rate independent.
     velocity.0 *= (-SHIP_DRAG * dt).exp();
+
+    // Inherited: follow the parent's visibility.
+    *flame_visibility = if thrusting {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
 }
 
 fn apply_velocity(time: Res<Time>, mut query: Query<(&Velocity, &mut Transform)>) {

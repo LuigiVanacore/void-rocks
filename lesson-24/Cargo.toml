@@ -7,6 +7,8 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 # Exact version: the whole course is recorded with this Bevy release.
 bevy = "=0.20.1"
+# Random numbers: engine flame flicker, asteroid spawning and splitting, particles.
+rand = "0.10"
 
 [features]
 # Faster incremental builds during development: `cargo run --features dev`
