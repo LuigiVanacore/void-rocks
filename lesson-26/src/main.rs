@@ -3,10 +3,12 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 mod camera;
+mod movement;
 
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
-use bevy::window::PrimaryWindow;
+
+use crate::movement::{ScreenWrap, Velocity};
 
 /// Same color as the tiled background (`sprites/background.png`),
 /// so nothing flashes while that image is still loading.
@@ -26,17 +28,6 @@ const FLAME_OFFSET_Y: f32 = -34.0;
 const FLAME_SCALE: f32 = 1.1;
 /// How much the flame length changes while flickering (+/-).
 const FLAME_FLICKER: f32 = 0.2;
-
-/// How far outside the screen an entity goes before wrapping around.
-const WRAP_MARGIN: f32 = 30.0;
-
-/// Linear velocity, in pixels per second.
-#[derive(Component, Default, Debug, Clone, Copy)]
-struct Velocity(Vec2);
-
-/// Marker: entities with this component wrap around the screen edges.
-#[derive(Component)]
-struct ScreenWrap;
 
 /// Marker for the player ship.
 #[derive(Component)]
@@ -58,12 +49,9 @@ fn main() {
             ..default()
         }))
         .insert_resource(ClearColor(BACKGROUND_COLOR))
-        .add_plugins(camera::CameraPlugin)
+        .add_plugins((camera::CameraPlugin, movement::MovementPlugin))
         .add_systems(Startup, spawn_ship)
-        .add_systems(
-            Update,
-            (rotate_ship, thrust_ship, apply_velocity, screen_wrap),
-        )
+        .add_systems(Update, (rotate_ship, thrust_ship))
         .run();
 }
 
@@ -134,33 +122,4 @@ fn thrust_ship(
     } else {
         Visibility::Hidden
     };
-}
-
-fn apply_velocity(time: Res<Time>, mut query: Query<(&Velocity, &mut Transform)>) {
-    let dt = time.delta_secs();
-    for (velocity, mut transform) in &mut query {
-        transform.translation += velocity.0.extend(0.0) * dt;
-    }
-}
-
-fn screen_wrap(
-    window: Single<&Window, With<PrimaryWindow>>,
-    mut query: Query<&mut Transform, With<ScreenWrap>>,
-) {
-    let half_width = window.width() / 2.0 + WRAP_MARGIN;
-    let half_height = window.height() / 2.0 + WRAP_MARGIN;
-
-    for mut transform in &mut query {
-        let position = &mut transform.translation;
-        if position.x > half_width {
-            position.x = -half_width;
-        } else if position.x < -half_width {
-            position.x = half_width;
-        }
-        if position.y > half_height {
-            position.y = -half_height;
-        } else if position.y < -half_height {
-            position.y = half_height;
-        }
-    }
 }
