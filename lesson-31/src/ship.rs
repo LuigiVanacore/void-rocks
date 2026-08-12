@@ -24,6 +24,7 @@ const FLAME_FLICKER: f32 = 0.2;
 
 /// Bullets spawn on the tip of the ship, this far from its center.
 const BULLET_SPAWN_OFFSET: f32 = 28.0;
+const FIRE_COOLDOWN: f32 = 0.2;
 
 /// Marker for the player ship.
 #[derive(Component)]
@@ -32,6 +33,10 @@ struct Player;
 /// Marker for the engine flame, a child entity of the ship.
 #[derive(Component)]
 struct Flame;
+
+/// Time left before the ship can fire again.
+#[derive(Component)]
+pub struct FireCooldown(pub Timer);
 
 pub struct ShipPlugin;
 
@@ -45,6 +50,10 @@ impl Plugin for ShipPlugin {
 }
 
 fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
+    // Start with a finished cooldown, so the first shot is immediate.
+    let mut fire_cooldown = Timer::from_seconds(FIRE_COOLDOWN, TimerMode::Once);
+    fire_cooldown.finish();
+
     commands.spawn((
         Player,
         // The sprite is already blue: no tint needed.
@@ -52,6 +61,7 @@ fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
         Transform::from_xyz(0.0, 0.0, SHIP_Z).with_scale(Vec3::splat(SHIP_SCALE)),
         Velocity::default(),
         ScreenWrap,
+        FireCooldown(fire_cooldown),
         children![(
             Flame,
             Sprite::from_image(asset_server.load("sprites/flame.png")),
@@ -116,12 +126,16 @@ fn thrust_ship(
 fn fire_bullets(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
     asset_server: Res<AssetServer>,
-    ship: Single<(&Transform, &Velocity), With<Player>>,
+    ship: Single<(&Transform, &Velocity, &mut FireCooldown), With<Player>>,
 ) {
-    let (transform, velocity) = ship.into_inner();
+    let (transform, velocity, mut cooldown) = ship.into_inner();
+    cooldown.0.tick(time.delta());
 
-    if keys.pressed(KeyCode::Space) {
+    if keys.pressed(KeyCode::Space) && cooldown.0.is_finished() {
+        cooldown.0.reset();
+
         let forward = transform.up().truncate();
         let position = transform.translation.truncate() + forward * BULLET_SPAWN_OFFSET;
         spawn_bullet(
