@@ -1,0 +1,74 @@
+//! Asteroids: sizes, rock families, waves and splitting.
+
+use std::f32::consts::TAU;
+
+use bevy::prelude::*;
+
+use crate::movement::{ScreenWrap, Velocity};
+
+const ASTEROID_Z: f32 = 0.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsteroidSize {
+    Large,
+}
+
+impl AsteroidSize {
+    /// Minimum and maximum speed, in pixels per second.
+    fn speed_range(self) -> (f32, f32) {
+        match self {
+            AsteroidSize::Large => (40.0, 80.0),
+        }
+    }
+
+    fn random_speed(self) -> f32 {
+        let (min, max) = self.speed_range();
+        rand::random_range(min..max)
+    }
+}
+
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Asteroid {
+    pub size: AsteroidSize,
+}
+
+pub struct AsteroidPlugin;
+
+impl Plugin for AsteroidPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, spawn_test_asteroid);
+    }
+}
+
+pub fn spawn_asteroid(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    asteroid: Asteroid,
+    position: Vec2,
+    velocity: Vec2,
+) {
+    commands.spawn((
+        asteroid,
+        // The rock sprites are already colored: no tint needed.
+        Sprite::from_image(asset_server.load("sprites/rock_grey_large_1.png")),
+        Transform::from_translation(position.extend(ASTEROID_Z))
+            .with_rotation(Quat::from_rotation_z(rand::random_range(0.0..TAU))),
+        Velocity(velocity),
+        ScreenWrap,
+    ));
+}
+
+/// A single asteroid, just to see one on screen.
+fn spawn_test_asteroid(mut commands: Commands, asset_server: Res<AssetServer>) {
+    let asteroid = Asteroid {
+        size: AsteroidSize::Large,
+    };
+    let direction = Vec2::from_angle(rand::random_range(0.0..TAU));
+    spawn_asteroid(
+        &mut commands,
+        &asset_server,
+        asteroid,
+        Vec2::new(300.0, 200.0),
+        direction * asteroid.size.random_speed(),
+    );
+}
