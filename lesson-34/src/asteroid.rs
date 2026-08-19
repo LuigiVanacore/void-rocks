@@ -27,9 +27,36 @@ impl AsteroidSize {
     }
 }
 
+/// The two rock colors of the sprite pack. Pieces keep their parent's
+/// family, so a grey rock always breaks into grey pieces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RockFamily {
+    Grey,
+    Brown,
+}
+
+impl RockFamily {
+    fn random() -> Self {
+        if rand::random_bool(0.5) {
+            RockFamily::Grey
+        } else {
+            RockFamily::Brown
+        }
+    }
+
+    /// The family name, as used in the sprite file names.
+    fn name(self) -> &'static str {
+        match self {
+            RockFamily::Grey => "grey",
+            RockFamily::Brown => "brown",
+        }
+    }
+}
+
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Asteroid {
     pub size: AsteroidSize,
+    pub family: RockFamily,
 }
 
 pub struct AsteroidPlugin;
@@ -47,10 +74,16 @@ pub fn spawn_asteroid(
     position: Vec2,
     velocity: Vec2,
 ) {
+    let variant = rand::random_range(1..=4);
+    let path = format!(
+        "sprites/rock_{}_large_{variant}.png",
+        asteroid.family.name()
+    );
+
     commands.spawn((
         asteroid,
         // The rock sprites are already colored: no tint needed.
-        Sprite::from_image(asset_server.load("sprites/rock_grey_large_1.png")),
+        Sprite::from_image(asset_server.load(path)),
         Transform::from_translation(position.extend(ASTEROID_Z))
             .with_rotation(Quat::from_rotation_z(rand::random_range(0.0..TAU))),
         Velocity(velocity),
@@ -62,6 +95,7 @@ pub fn spawn_asteroid(
 fn spawn_test_asteroid(mut commands: Commands, asset_server: Res<AssetServer>) {
     let asteroid = Asteroid {
         size: AsteroidSize::Large,
+        family: RockFamily::random(),
     };
     let direction = Vec2::from_angle(rand::random_range(0.0..TAU));
     spawn_asteroid(
