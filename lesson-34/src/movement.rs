@@ -13,6 +13,10 @@ const WRAP_MARGIN: f32 = 30.0;
 #[derive(Component, Default, Debug, Clone, Copy)]
 pub struct Velocity(pub Vec2);
 
+/// Rotation speed, in radians per second.
+#[derive(Component, Default, Debug, Clone, Copy)]
+pub struct AngularVelocity(pub f32);
+
 /// Marker: entities with this component wrap around the screen edges.
 #[derive(Component)]
 pub struct ScreenWrap;
@@ -23,7 +27,7 @@ impl Plugin for MovementPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (apply_velocity, screen_wrap)
+            (apply_velocity, apply_angular_velocity, screen_wrap)
                 .chain()
                 .in_set(GameSet::Movement),
         );
@@ -34,6 +38,13 @@ fn apply_velocity(time: Res<Time>, mut query: Query<(&Velocity, &mut Transform)>
     let dt = time.delta_secs();
     for (velocity, mut transform) in &mut query {
         transform.translation += velocity.0.extend(0.0) * dt;
+    }
+}
+
+fn apply_angular_velocity(time: Res<Time>, mut query: Query<(&AngularVelocity, &mut Transform)>) {
+    let dt = time.delta_secs();
+    for (angular_velocity, mut transform) in &mut query {
+        transform.rotate_z(angular_velocity.0 * dt);
     }
 }
 

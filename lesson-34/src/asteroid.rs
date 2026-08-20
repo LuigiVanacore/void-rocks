@@ -4,7 +4,7 @@ use std::f32::consts::TAU;
 
 use bevy::prelude::*;
 
-use crate::movement::{ScreenWrap, Velocity};
+use crate::movement::{AngularVelocity, ScreenWrap, Velocity};
 
 const ASTEROID_Z: f32 = 0.0;
 
@@ -18,6 +18,13 @@ impl AsteroidSize {
     fn speed_range(self) -> (f32, f32) {
         match self {
             AsteroidSize::Large => (40.0, 80.0),
+        }
+    }
+
+    /// Maximum spin, in radians per second.
+    fn max_spin(self) -> f32 {
+        match self {
+            AsteroidSize::Large => 0.5,
         }
     }
 
@@ -79,6 +86,7 @@ pub fn spawn_asteroid(
         "sprites/rock_{}_large_{variant}.png",
         asteroid.family.name()
     );
+    let max_spin = asteroid.size.max_spin();
 
     commands.spawn((
         asteroid,
@@ -87,6 +95,7 @@ pub fn spawn_asteroid(
         Transform::from_translation(position.extend(ASTEROID_Z))
             .with_rotation(Quat::from_rotation_z(rand::random_range(0.0..TAU))),
         Velocity(velocity),
+        AngularVelocity(rand::random_range(-max_spin..max_spin)),
         ScreenWrap,
     ));
 }
