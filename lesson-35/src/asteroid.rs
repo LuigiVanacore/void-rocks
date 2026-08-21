@@ -1,0 +1,169 @@
+//! Asteroids: sizes, rock families, waves and splitting.
+
+use std::f32::consts::TAU;
+
+use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
+
+use crate::movement::{AngularVelocity, ScreenWrap, Velocity};
+use crate::schedule::GameSet;
+
+const ASTEROID_Z: f32 = 0.0;
+const MAX_ASTEROIDS_PER_WAVE: u32 = 10;
+const WAVE_PAUSE_SECS: f32 = 2.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsteroidSize {
+    Large,
+}
+
+impl AsteroidSize {
+    /// Minimum and maximum speed, in pixels per second.
+    fn speed_range(self) -> (f32, f32) {
+        match self {
+            AsteroidSize::Large => (40.0, 80.0),
+        }
+    }
+
+    /// Maximum spin, in radians per second.
+    fn max_spin(self) -> f32 {
+        match self {
+            AsteroidSize::Large => 0.5,
+        }
+    }
+
+    fn random_speed(self) -> f32 {
+        let (min, max) = self.speed_range();
+        rand::random_range(min..max)
+    }
+}
+
+/// The two rock colors of the sprite pack. Pieces keep their parent's
+/// family, so a grey rock always breaks into grey pieces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RockFamily {
+    Grey,
+    Brown,
+}
+
+impl RockFamily {
+    fn random() -> Self {
+        if rand::random_bool(0.5) {
+            RockFamily::Grey
+        } else {
+            RockFamily::Brown
+        }
+    }
+
+    /// The family name, as used in the sprite file names.
+    fn name(self) -> &'static str {
+        match self {
+            RockFamily::Grey => "grey",
+            RockFamily::Brown => "brown",
+        }
+    }
+}
+
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Asteroid {
+    pub size: AsteroidSize,
+    pub family: RockFamily,
+}
+
+/// The current wave, and the pause before the next one.
+#[derive(Resource, Default)]
+pub struct Wave {
+    pub number: u32,
+    /// `Some` while we wait to spawn the next wave (the "WAVE N" banner is shown).
+    pub countdown: Option<Timer>,
+}
+
+pub struct AsteroidPlugin;
+
+impl Plugin for AsteroidPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Wave>()
+            .add_systems(Update, update_waves.in_set(GameSet::Cleanup));
+    }
+}
+
+pub fn spawn_asteroid(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    asteroid: Asteroid,
+    position: Vec2,
+    velocity: Vec2,
+) {
+    let variant = rand::random_range(1..=4);
+    let path = format!(
+        "sprites/rock_{}_large_{variant}.png",
+        asteroid.family.name()
+    );
+    let max_spin = asteroid.size.max_spin();
+
+    commands.spawn((
+        asteroid,
+        // The rock sprites are already colored: no tint needed.
+        Sprite::from_image(asset_server.load(path)),
+        Transform::from_translation(position.extend(ASTEROID_Z))
+            .with_rotation(Quat::from_rotation_z(rand::random_range(0.0..TAU))),
+        Velocity(velocity),
+        AngularVelocity(rand::random_range(-max_spin..max_spin)),
+        ScreenWrap,
+    ));
+}
+
+/// When no asteroid is left, announce the next wave and spawn it after a pause.
+fn update_waves(
+    mut commands: Commands,
+    time: Res<Time>,
+    asset_server: Res<AssetServer>,
+    mut wave: ResMut<Wave>,
+    asteroids: Query<(), With<Asteroid>>,
+    window: Single<&Window, With<PrimaryWindow>>,
+) {
+    match wave.countdown.as_mut() {
+        None => {
+            if asteroids.is_empty() {
+                wave.number += 1;
+                wave.countdown = Some(Timer::from_seconds(WAVE_PAUSE_SECS, TimerMode::Once));
+            }
+        }
+        Some(countdown) => {
+            countdown.tick(time.delta());
+            if countdown.is_finished() {
+                wave.countdown = None;
+                spawn_wave(&mut commands, &asset_server, wave.number, &window);
+            }
+        }
+    }
+}
+
+fn spawn_wave(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    wave_number: u32,
+    window: &Window,
+) {
+    let count = (3 + wave_number).min(MAX_ASTEROIDS_PER_WAVE);
+    for _ in 0..count {
+        let position = random_position(window);
+        let direction = Vec2::from_angle(rand::random_range(0.0..TAU));
+        let asteroid = Asteroid {
+            size: AsteroidSize::Large,
+            family: RockFamily::random(),
+        };
+        let velocity = direction * asteroid.size.random_speed();
+        spawn_asteroid(commands, asset_server, asteroid, position, velocity);
+    }
+}
+
+/// A random point anywhere on the screen.
+fn random_position(window: &Window) -> Vec2 {
+    let half_width = window.width() / 2.0;
+    let half_height = window.height() / 2.0;
+    Vec2::new(
+        rand::random_range(-half_width..half_width),
+        rand::random_range(-half_height..half_height),
+    )
+}

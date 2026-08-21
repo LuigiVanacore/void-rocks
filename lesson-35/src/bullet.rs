@@ -1,0 +1,41 @@
+//! Bullets (lasers): spawned by the ship, destroyed by time or by hitting
+//! an asteroid.
+
+use bevy::prelude::*;
+
+use crate::lifetime::Lifetime;
+use crate::movement::{ScreenWrap, Velocity};
+
+const BULLET_SPEED: f32 = 700.0;
+const BULLET_LIFETIME: f32 = 0.9;
+/// The laser sprite is 9 x 54 pixels: about 5 x 32 on screen.
+const BULLET_SCALE: Vec3 = Vec3::splat(0.6);
+const BULLET_Z: f32 = 1.0;
+
+#[derive(Component)]
+pub struct Bullet;
+
+/// Spawns one bullet at `position`, flying in `direction`.
+/// `inherited_velocity` is the ship velocity, added so that every bullet
+/// leaves the ship at the same speed, as seen from the ship.
+pub fn spawn_bullet(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    position: Vec2,
+    rotation: Quat,
+    direction: Vec2,
+    inherited_velocity: Vec2,
+) {
+    commands.spawn((
+        Bullet,
+        Sprite::from_image(asset_server.load("sprites/laser.png")),
+        Transform {
+            translation: position.extend(BULLET_Z),
+            rotation,
+            scale: BULLET_SCALE,
+        },
+        Velocity(direction * BULLET_SPEED + inherited_velocity),
+        Lifetime::from_seconds(BULLET_LIFETIME),
+        ScreenWrap,
+    ));
+}
