@@ -28,7 +28,7 @@ const FIRE_COOLDOWN: f32 = 0.2;
 
 /// Marker for the player ship.
 #[derive(Component)]
-struct Player;
+pub struct Player;
 
 /// Marker for the engine flame, a child entity of the ship.
 #[derive(Component)]

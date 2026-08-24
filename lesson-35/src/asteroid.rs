@@ -7,10 +7,13 @@ use bevy::window::PrimaryWindow;
 
 use crate::movement::{AngularVelocity, ScreenWrap, Velocity};
 use crate::schedule::GameSet;
+use crate::ship::Player;
 
 const ASTEROID_Z: f32 = 0.0;
 const MAX_ASTEROIDS_PER_WAVE: u32 = 10;
 const WAVE_PAUSE_SECS: f32 = 2.0;
+/// Asteroids never spawn closer than this to the ship.
+const SAFE_SPAWN_DISTANCE: f32 = 220.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AsteroidSize {
@@ -120,6 +123,7 @@ fn update_waves(
     asset_server: Res<AssetServer>,
     mut wave: ResMut<Wave>,
     asteroids: Query<(), With<Asteroid>>,
+    ship: Query<&Transform, With<Player>>,
     window: Single<&Window, With<PrimaryWindow>>,
 ) {
     match wave.countdown.as_mut() {
@@ -133,7 +137,14 @@ fn update_waves(
             countdown.tick(time.delta());
             if countdown.is_finished() {
                 wave.countdown = None;
-                spawn_wave(&mut commands, &asset_server, wave.number, &window);
+                let ship_position = ship.single().ok().map(|t| t.translation.truncate());
+                spawn_wave(
+                    &mut commands,
+                    &asset_server,
+                    wave.number,
+                    &window,
+                    ship_position,
+                );
             }
         }
     }
@@ -144,10 +155,11 @@ fn spawn_wave(
     asset_server: &AssetServer,
     wave_number: u32,
     window: &Window,
+    ship_position: Option<Vec2>,
 ) {
     let count = (3 + wave_number).min(MAX_ASTEROIDS_PER_WAVE);
     for _ in 0..count {
-        let position = random_position(window);
+        let position = random_edge_position(window, ship_position);
         let direction = Vec2::from_angle(rand::random_range(0.0..TAU));
         let asteroid = Asteroid {
             size: AsteroidSize::Large,
@@ -158,12 +170,35 @@ fn spawn_wave(
     }
 }
 
-/// A random point anywhere on the screen.
-fn random_position(window: &Window) -> Vec2 {
+/// A random point on the screen border, away from the ship.
+fn random_edge_position(window: &Window, ship_position: Option<Vec2>) -> Vec2 {
     let half_width = window.width() / 2.0;
     let half_height = window.height() / 2.0;
-    Vec2::new(
-        rand::random_range(-half_width..half_width),
-        rand::random_range(-half_height..half_height),
-    )
+
+    loop {
+        let position = if rand::random_bool(0.5) {
+            // Left or right edge.
+            let x = if rand::random_bool(0.5) {
+                -half_width
+            } else {
+                half_width
+            };
+            Vec2::new(x, rand::random_range(-half_height..half_height))
+        } else {
+            // Top or bottom edge.
+            let y = if rand::random_bool(0.5) {
+                -half_height
+            } else {
+                half_height
+            };
+            Vec2::new(rand::random_range(-half_width..half_width), y)
+        };
+
+        let far_enough = ship_position
+            .map(|ship| ship.distance(position) >= SAFE_SPAWN_DISTANCE)
+            .unwrap_or(true);
+        if far_enough {
+            return position;
+        }
+    }
 }
