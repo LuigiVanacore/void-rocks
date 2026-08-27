@@ -1,0 +1,83 @@
+//! Circle-circle collision detection.
+
+use bevy::prelude::*;
+
+use crate::asteroid::Asteroid;
+use crate::bullet::Bullet;
+use crate::schedule::GameSet;
+
+/// Collision circle, in world pixels (already includes the sprite scale).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Collider {
+    pub radius: f32,
+}
+
+/// Debug option: draw every collider as a circle (toggle with F1).
+#[derive(Resource, Default)]
+pub struct ShowColliders(pub bool);
+
+pub struct CollisionPlugin;
+
+impl Plugin for CollisionPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<ShowColliders>().add_systems(
+            Update,
+            (
+                bullet_asteroid_collisions.in_set(GameSet::Collision),
+                toggle_show_colliders,
+                draw_colliders.run_if(|show: Res<ShowColliders>| show.0),
+            ),
+        );
+    }
+}
+
+fn overlaps(a: &Transform, a_collider: &Collider, b: &Transform, b_collider: &Collider) -> bool {
+    let distance = a.translation.truncate().distance(b.translation.truncate());
+    distance < a_collider.radius + b_collider.radius
+}
+
+fn bullet_asteroid_collisions(
+    mut commands: Commands,
+    bullets: Query<(Entity, &Transform, &Collider), With<Bullet>>,
+    asteroids: Query<(Entity, &Transform, &Collider), With<Asteroid>>,
+) {
+    // Two bullets can hit the same asteroid in the same frame:
+    // remember which asteroids are already gone.
+    let mut hit_asteroids = Vec::new();
+
+    for (bullet, bullet_transform, bullet_collider) in &bullets {
+        for (asteroid, asteroid_transform, asteroid_collider) in &asteroids {
+            if hit_asteroids.contains(&asteroid) {
+                continue;
+            }
+            if overlaps(
+                bullet_transform,
+                bullet_collider,
+                asteroid_transform,
+                asteroid_collider,
+            ) {
+                commands.entity(bullet).despawn();
+                commands.entity(asteroid).despawn();
+                hit_asteroids.push(asteroid);
+                // This bullet is used up: move on to the next one.
+                break;
+            }
+        }
+    }
+}
+
+fn toggle_show_colliders(keys: Res<ButtonInput<KeyCode>>, mut show: ResMut<ShowColliders>) {
+    if keys.just_pressed(KeyCode::F1) {
+        show.0 = !show.0;
+    }
+}
+
+fn draw_colliders(mut gizmos: Gizmos, query: Query<(&Transform, &Collider)>) {
+    for (transform, collider) in &query {
+        gizmos.circle_2d(
+            Isometry2d::from_translation(transform.translation.truncate()),
+            collider.radius,
+            Color::srgb(0.024, 0.839, 0.627), // #06D6A0
+        );
+    }
+}
