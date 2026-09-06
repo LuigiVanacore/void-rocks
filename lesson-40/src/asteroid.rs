@@ -19,14 +19,19 @@ const SAFE_SPAWN_DISTANCE: f32 = 220.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AsteroidSize {
     Large,
+    Medium,
+    Small,
 }
 
 impl AsteroidSize {
     /// Collision radius, a bit smaller than the visible rock (forgiving hitbox).
-    /// Sprites are drawn at their original size: Large ~100 px.
+    /// Sprites are drawn at their original size: Large ~100 px,
+    /// Medium ~44 px, Small ~28 px.
     pub fn radius(self) -> f32 {
         match self {
             AsteroidSize::Large => 40.0,
+            AsteroidSize::Medium => 18.0,
+            AsteroidSize::Small => 12.0,
         }
     }
 
@@ -34,6 +39,8 @@ impl AsteroidSize {
     fn speed_range(self) -> (f32, f32) {
         match self {
             AsteroidSize::Large => (40.0, 80.0),
+            AsteroidSize::Medium => (70.0, 115.0),
+            AsteroidSize::Small => (115.0, 165.0),
         }
     }
 
@@ -41,6 +48,8 @@ impl AsteroidSize {
     fn max_spin(self) -> f32 {
         match self {
             AsteroidSize::Large => 0.5,
+            AsteroidSize::Medium => 1.0,
+            AsteroidSize::Small => 2.0,
         }
     }
 
@@ -111,9 +120,15 @@ pub fn spawn_asteroid(
     position: Vec2,
     velocity: Vec2,
 ) {
-    let variant = rand::random_range(1..=4);
+    // Every size has a few shape variants: pick one at random.
+    let (size_name, variants) = match asteroid.size {
+        AsteroidSize::Large => ("large", 4),
+        AsteroidSize::Medium => ("medium", 2),
+        AsteroidSize::Small => ("small", 2),
+    };
+    let variant = rand::random_range(1..=variants);
     let path = format!(
-        "sprites/rock_{}_large_{variant}.png",
+        "sprites/rock_{}_{size_name}_{variant}.png",
         asteroid.family.name()
     );
     let max_spin = asteroid.size.max_spin();
