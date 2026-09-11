@@ -53,6 +53,15 @@ impl AsteroidSize {
         }
     }
 
+    /// The size of the pieces this asteroid breaks into, if any.
+    pub fn split(self) -> Option<AsteroidSize> {
+        match self {
+            AsteroidSize::Large => Some(AsteroidSize::Medium),
+            AsteroidSize::Medium => Some(AsteroidSize::Small),
+            AsteroidSize::Small => None,
+        }
+    }
+
     fn random_speed(self) -> f32 {
         let (min, max) = self.speed_range();
         rand::random_range(min..max)
@@ -106,7 +115,7 @@ impl Plugin for AsteroidPlugin {
         app.init_resource::<Wave>().add_systems(
             Update,
             (
-                log_destroyed.in_set(GameSet::Response),
+                split_asteroids.in_set(GameSet::Response),
                 update_waves.in_set(GameSet::Cleanup),
             ),
         );
@@ -235,11 +244,31 @@ fn random_edge_position(window: &Window, ship_position: Option<Vec2>) -> Vec2 {
     }
 }
 
-fn log_destroyed(mut destroyed: MessageReader<AsteroidDestroyed>) {
+/// Each destroyed asteroid breaks into two smaller pieces of the same family.
+fn split_asteroids(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut destroyed: MessageReader<AsteroidDestroyed>,
+) {
     for message in destroyed.read() {
-        info!(
-            "Destroyed a {:?} asteroid at {}",
-            message.asteroid.size, message.position
-        );
+        let Some(child_size) = message.asteroid.size.split() else {
+            continue;
+        };
+        // Two pieces flying in opposite random directions.
+        let direction = Vec2::from_angle(rand::random_range(0.0..TAU));
+        for side in [-1.0, 1.0] {
+            let child = Asteroid {
+                size: child_size,
+                family: message.asteroid.family,
+            };
+            let velocity = direction * side * child_size.random_speed();
+            spawn_asteroid(
+                &mut commands,
+                &asset_server,
+                child,
+                message.position,
+                velocity,
+            );
+        }
     }
 }

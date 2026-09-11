@@ -1,4 +1,5 @@
-//! Circle-circle collision detection.
+//! Circle-circle collision detection. Collisions despawn what was hit and
+//! send messages: other plugins decide what happens next.
 
 use bevy::prelude::*;
 
