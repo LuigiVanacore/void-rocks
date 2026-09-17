@@ -278,3 +278,21 @@ fn split_asteroids(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asteroids_split_into_smaller_sizes() {
+        assert_eq!(AsteroidSize::Large.split(), Some(AsteroidSize::Medium));
+        assert_eq!(AsteroidSize::Medium.split(), Some(AsteroidSize::Small));
+        assert_eq!(AsteroidSize::Small.split(), None);
+    }
+
+    #[test]
+    fn smaller_asteroids_have_smaller_colliders() {
+        assert!(AsteroidSize::Large.radius() > AsteroidSize::Medium.radius());
+        assert!(AsteroidSize::Medium.radius() > AsteroidSize::Small.radius());
+    }
+}
