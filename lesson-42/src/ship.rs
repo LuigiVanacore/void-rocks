@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 
 use crate::bullet::spawn_bullet;
-use crate::collision::Collider;
+use crate::collision::{Collider, ShipDestroyed};
 use crate::movement::{ScreenWrap, Velocity};
 use crate::schedule::GameSet;
 
@@ -28,6 +28,8 @@ const FLAME_FLICKER: f32 = 0.2;
 const BULLET_SPAWN_OFFSET: f32 = 28.0;
 const FIRE_COOLDOWN: f32 = 0.2;
 
+const RESPAWN_DELAY: f32 = 1.5;
+
 /// Marker for the player ship.
 #[derive(Component)]
 pub struct Player;
@@ -40,18 +42,29 @@ struct Flame;
 #[derive(Component)]
 pub struct FireCooldown(pub Timer);
 
+/// Running while the ship is destroyed and waiting to respawn.
+#[derive(Resource, Default)]
+pub struct RespawnTimer(pub Option<Timer>);
+
 pub struct ShipPlugin;
 
 impl Plugin for ShipPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_ship).add_systems(
-            Update,
-            (rotate_ship, thrust_ship, fire_bullets).in_set(GameSet::Input),
-        );
+        app.init_resource::<RespawnTimer>()
+            .add_systems(Startup, start_ship)
+            .add_systems(
+                Update,
+                (
+                    (rotate_ship, thrust_ship, fire_bullets).in_set(GameSet::Input),
+                    on_ship_destroyed.in_set(GameSet::Response),
+                    tick_respawn.in_set(GameSet::Cleanup),
+                ),
+            );
     }
 }
 
-fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
+/// Spawns the ship at the center of the screen, with its flame as a child.
+pub fn spawn_ship(commands: &mut Commands, asset_server: &AssetServer) {
     // Start with a finished cooldown, so the first shot is immediate.
     let mut fire_cooldown = Timer::from_seconds(FIRE_COOLDOWN, TimerMode::Once);
     fire_cooldown.finish();
@@ -78,6 +91,10 @@ fn spawn_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
             Visibility::Hidden,
         )],
     ));
+}
+
+fn start_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
+    spawn_ship(&mut commands, &asset_server);
 }
 
 fn rotate_ship(
@@ -152,4 +169,33 @@ fn fire_bullets(
             velocity.0,
         );
     }
+}
+
+/// When the ship is destroyed, start the respawn timer.
+fn on_ship_destroyed(
+    mut messages: MessageReader<ShipDestroyed>,
+    mut respawn: ResMut<RespawnTimer>,
+) {
+    for _ in messages.read() {
+        respawn.0 = Some(Timer::from_seconds(RESPAWN_DELAY, TimerMode::Once));
+    }
+}
+
+/// After the respawn delay: bring the ship back.
+fn tick_respawn(
+    mut commands: Commands,
+    time: Res<Time>,
+    asset_server: Res<AssetServer>,
+    mut respawn: ResMut<RespawnTimer>,
+) {
+    let Some(timer) = respawn.0.as_mut() else {
+        return;
+    };
+    timer.tick(time.delta());
+    if !timer.is_finished() {
+        return;
+    }
+
+    respawn.0 = None;
+    spawn_ship(&mut commands, &asset_server);
 }
