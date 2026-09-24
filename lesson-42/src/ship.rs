@@ -7,6 +7,7 @@ use crate::bullet::spawn_bullet;
 use crate::collision::{Collider, ShipDestroyed};
 use crate::movement::{ScreenWrap, Velocity};
 use crate::schedule::GameSet;
+use crate::score::Lives;
 
 const SHIP_SCALE: f32 = 0.6;
 const SHIP_Z: f32 = 2.0;
@@ -171,21 +172,24 @@ fn fire_bullets(
     }
 }
 
-/// When the ship is destroyed, start the respawn timer.
+/// When the ship is destroyed, lose a life and start the respawn timer.
 fn on_ship_destroyed(
     mut messages: MessageReader<ShipDestroyed>,
+    mut lives: ResMut<Lives>,
     mut respawn: ResMut<RespawnTimer>,
 ) {
     for _ in messages.read() {
+        lives.0 = lives.0.saturating_sub(1);
         respawn.0 = Some(Timer::from_seconds(RESPAWN_DELAY, TimerMode::Once));
     }
 }
 
-/// After the respawn delay: bring the ship back.
+/// After the respawn delay: bring the ship back, if there are lives left.
 fn tick_respawn(
     mut commands: Commands,
     time: Res<Time>,
     asset_server: Res<AssetServer>,
+    lives: Res<Lives>,
     mut respawn: ResMut<RespawnTimer>,
 ) {
     let Some(timer) = respawn.0.as_mut() else {
@@ -197,5 +201,7 @@ fn tick_respawn(
     }
 
     respawn.0 = None;
-    spawn_ship(&mut commands, &asset_server);
+    if lives.0 > 0 {
+        spawn_ship(&mut commands, &asset_server);
+    }
 }

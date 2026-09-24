@@ -14,6 +14,7 @@ mod collision;
 mod lifetime;
 mod movement;
 mod schedule;
+mod score;
 mod ship;
 
 use bevy::prelude::*;
@@ -42,6 +43,7 @@ fn main() {
             ship::ShipPlugin,
             asteroid::AsteroidPlugin,
             collision::CollisionPlugin,
+            score::ScorePlugin,
         ))
         .run();
 }
