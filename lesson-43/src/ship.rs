@@ -29,7 +29,10 @@ const FLAME_SCALE: f32 = 1.1;
 const FLAME_FLICKER: f32 = 0.2;
 /// The shield picture is not centered in its PNG: move it down a little.
 const SHIELD_OFFSET_Y: f32 = -11.0;
+const SHIELD_ALPHA_MIN: f32 = 0.25;
 const SHIELD_ALPHA_MAX: f32 = 0.6;
+/// Speed of the shield pulse, in radians per second.
+const SHIELD_PULSE_SPEED: f32 = 8.0;
 
 /// Bullets spawn on the tip of the ship, this far from its center.
 const BULLET_SPAWN_OFFSET: f32 = 28.0;
@@ -79,9 +82,14 @@ impl Plugin for ShipPlugin {
     }
 }
 
-/// Spawns the ship at the center of the screen, with its flame and its
-/// shield as children.
-pub fn spawn_ship(commands: &mut Commands, asset_server: &AssetServer, invulnerable: bool) {
+/// Spawns the ship at the center of the screen, with its flame, its shield
+/// and (after losing lives) some damage marks as children.
+pub fn spawn_ship(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    lives: u32,
+    invulnerable: bool,
+) {
     // Start with a finished cooldown, so the first shot is immediate.
     let mut fire_cooldown = Timer::from_seconds(FIRE_COOLDOWN, TimerMode::Once);
     fire_cooldown.finish();
@@ -131,10 +139,20 @@ pub fn spawn_ship(commands: &mut Commands, asset_server: &AssetServer, invulnera
             TimerMode::Once,
         )));
     }
+
+    // Damage marks: the more lives lost, the more cracks on the hull.
+    let lives_lost = Lives::default().0.saturating_sub(lives);
+    if lives_lost > 0 {
+        let path = format!("sprites/ship_damage_{lives_lost}.png");
+        ship.with_child((
+            Sprite::from_image(asset_server.load(path)),
+            Transform::from_xyz(0.0, 0.0, 0.05),
+        ));
+    }
 }
 
 fn start_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
-    spawn_ship(&mut commands, &asset_server, false);
+    spawn_ship(&mut commands, &asset_server, Lives::default().0, false);
 }
 
 fn rotate_ship(
@@ -242,21 +260,21 @@ fn tick_respawn(
 
     respawn.0 = None;
     if lives.0 > 0 {
-        spawn_ship(&mut commands, &asset_server, true);
+        spawn_ship(&mut commands, &asset_server, lives.0, true);
     }
 }
 
-/// Shows the shield while the ship is invulnerable, then removes the
-/// component and hides the shield.
+/// Makes the shield pulse while the ship is invulnerable, then removes
+/// the component and hides the shield.
 fn tick_invulnerability(
     mut commands: Commands,
     time: Res<Time>,
     mut ships: Query<(Entity, &mut Invulnerable), With<Player>>,
-    mut shield: Query<&mut Visibility, With<Shield>>,
+    mut shield: Query<(&mut Sprite, &mut Visibility), With<Shield>>,
 ) {
     for (entity, mut invulnerable) in &mut ships {
         invulnerable.0.tick(time.delta());
-        let Ok(mut visibility) = shield.single_mut() else {
+        let Ok((mut sprite, mut visibility)) = shield.single_mut() else {
             continue;
         };
 
@@ -264,6 +282,9 @@ fn tick_invulnerability(
             commands.entity(entity).remove::<Invulnerable>();
             *visibility = Visibility::Hidden;
         } else {
+            let pulse = (invulnerable.0.elapsed_secs() * SHIELD_PULSE_SPEED).sin() * 0.5 + 0.5;
+            let alpha = SHIELD_ALPHA_MIN + (SHIELD_ALPHA_MAX - SHIELD_ALPHA_MIN) * pulse;
+            sprite.color = SHIP_COLOR.with_alpha(alpha);
             *visibility = Visibility::Inherited;
         }
     }
