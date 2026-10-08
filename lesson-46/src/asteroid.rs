@@ -9,6 +9,7 @@ use crate::collision::{AsteroidDestroyed, Collider};
 use crate::movement::{AngularVelocity, ScreenWrap, Velocity};
 use crate::schedule::GameSet;
 use crate::ship::Player;
+use crate::state::GameState;
 
 const ASTEROID_Z: f32 = 0.0;
 const MAX_ASTEROIDS_PER_WAVE: u32 = 10;
@@ -114,13 +115,17 @@ pub struct AsteroidPlugin;
 
 impl Plugin for AsteroidPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Wave>().add_systems(
-            Update,
-            (
-                split_asteroids.in_set(GameSet::Response),
-                update_waves.in_set(GameSet::Cleanup),
-            ),
-        );
+        app.init_resource::<Wave>()
+            .add_systems(OnEnter(GameState::Playing), reset_waves)
+            .add_systems(
+                Update,
+                (
+                    split_asteroids.in_set(GameSet::Response),
+                    update_waves
+                        .in_set(GameSet::Cleanup)
+                        .run_if(in_state(GameState::Playing)),
+                ),
+            );
     }
 }
 
@@ -157,6 +162,10 @@ pub fn spawn_asteroid(
         },
         ScreenWrap,
     ));
+}
+
+fn reset_waves(mut wave: ResMut<Wave>) {
+    *wave = Wave::default();
 }
 
 /// When no asteroid is left, announce the next wave and spawn it after a pause.

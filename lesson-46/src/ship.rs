@@ -9,6 +9,7 @@ use crate::collision::{Collider, ShipDestroyed};
 use crate::movement::{ScreenWrap, Velocity};
 use crate::schedule::GameSet;
 use crate::score::Lives;
+use crate::state::GameState;
 
 /// Accent color of the player (shield bubble), matches the blue ship sprite.
 pub const SHIP_COLOR: Color = Color::srgb(0.298, 0.788, 0.941); // #4CC9F0
@@ -70,13 +71,15 @@ pub struct ShipPlugin;
 impl Plugin for ShipPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<RespawnTimer>()
-            .add_systems(Startup, start_ship)
+            .add_systems(OnEnter(GameState::Playing), start_ship)
             .add_systems(
                 Update,
                 (
                     (rotate_ship, thrust_ship, fire_bullets).in_set(GameSet::Input),
                     on_ship_destroyed.in_set(GameSet::Response),
-                    (tick_invulnerability, tick_respawn).in_set(GameSet::Cleanup),
+                    (tick_invulnerability, tick_respawn)
+                        .in_set(GameSet::Cleanup)
+                        .run_if(in_state(GameState::Playing)),
                 ),
             );
     }
@@ -151,7 +154,12 @@ pub fn spawn_ship(
     }
 }
 
-fn start_ship(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn start_ship(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut respawn: ResMut<RespawnTimer>,
+) {
+    respawn.0 = None;
     spawn_ship(&mut commands, &asset_server, Lives::default().0, false);
 }
 
@@ -241,14 +249,14 @@ fn on_ship_destroyed(
     }
 }
 
-/// After the respawn delay: bring the ship back with a shield, if there
-/// are lives left.
+/// After the respawn delay: bring the ship back with a shield, or end the game.
 fn tick_respawn(
     mut commands: Commands,
     time: Res<Time>,
     asset_server: Res<AssetServer>,
     lives: Res<Lives>,
     mut respawn: ResMut<RespawnTimer>,
+    mut next_state: ResMut<NextState<GameState>>,
 ) {
     let Some(timer) = respawn.0.as_mut() else {
         return;
@@ -261,6 +269,8 @@ fn tick_respawn(
     respawn.0 = None;
     if lives.0 > 0 {
         spawn_ship(&mut commands, &asset_server, lives.0, true);
+    } else {
+        next_state.set(GameState::GameOver);
     }
 }
 
