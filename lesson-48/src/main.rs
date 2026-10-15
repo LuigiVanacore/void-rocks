@@ -1,0 +1,51 @@
+//! Void Rocks: a small 2D space shooter built with Bevy.
+//!
+//! Every gameplay feature lives in its own plugin. `main` only configures
+//! the window and adds the plugins.
+
+// Bevy systems often take many parameters and long query types:
+// these two Clippy lints are noise in Bevy code (Bevy's own template allows them).
+#![allow(clippy::too_many_arguments, clippy::type_complexity)]
+
+mod asteroid;
+mod bullet;
+mod camera;
+mod collision;
+mod lifetime;
+mod movement;
+mod schedule;
+mod score;
+mod ship;
+mod state;
+
+use bevy::prelude::*;
+
+/// Same color as the tiled background (`sprites/background.png`),
+/// so nothing flashes while that image is still loading.
+const BACKGROUND_COLOR: Color = Color::srgb_u8(0x3A, 0x2E, 0x3F); // #3A2E3F
+
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "Void Rocks".into(),
+                resolution: (1280, 720).into(),
+                resizable: false,
+                ..default()
+            }),
+            ..default()
+        }))
+        .insert_resource(ClearColor(BACKGROUND_COLOR))
+        .add_plugins((
+            state::StatePlugin,
+            schedule::SchedulePlugin,
+            camera::CameraPlugin,
+            movement::MovementPlugin,
+            lifetime::LifetimePlugin,
+            ship::ShipPlugin,
+            asteroid::AsteroidPlugin,
+            collision::CollisionPlugin,
+            score::ScorePlugin,
+        ))
+        .run();
+}
