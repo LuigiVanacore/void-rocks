@@ -119,11 +119,19 @@ pub struct Wave {
     pub countdown: Option<Timer>,
 }
 
+/// Sent when the last asteroid of a wave is destroyed.
+#[derive(Message, Debug, Clone, Copy)]
+pub struct WaveCleared {
+    /// The number of the wave that was just cleared.
+    pub number: u32,
+}
+
 pub struct AsteroidPlugin;
 
 impl Plugin for AsteroidPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Wave>()
+            .add_message::<WaveCleared>()
             .add_systems(OnEnter(GameState::Playing), reset_waves)
             .add_systems(
                 Update,
@@ -186,10 +194,17 @@ fn update_waves(
     asteroids: Query<(), With<Asteroid>>,
     ship: Query<&Transform, With<Player>>,
     window: Single<&Window, With<PrimaryWindow>>,
+    mut wave_cleared: MessageWriter<WaveCleared>,
 ) {
     match wave.countdown.as_mut() {
         None => {
             if asteroids.is_empty() {
+                // Wave 0 is the empty field before the first wave: no bonus.
+                if wave.number > 0 {
+                    wave_cleared.write(WaveCleared {
+                        number: wave.number,
+                    });
+                }
                 wave.number += 1;
                 wave.countdown = Some(Timer::from_seconds(WAVE_PAUSE_SECS, TimerMode::Once));
             }
@@ -306,6 +321,12 @@ mod tests {
         assert_eq!(AsteroidSize::Large.split(), Some(AsteroidSize::Medium));
         assert_eq!(AsteroidSize::Medium.split(), Some(AsteroidSize::Small));
         assert_eq!(AsteroidSize::Small.split(), None);
+    }
+
+    #[test]
+    fn smaller_asteroids_are_worth_more() {
+        assert!(AsteroidSize::Small.score() > AsteroidSize::Medium.score());
+        assert!(AsteroidSize::Medium.score() > AsteroidSize::Large.score());
     }
 
     #[test]
