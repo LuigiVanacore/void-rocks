@@ -17,10 +17,7 @@ pub struct StatePlugin;
 impl Plugin for StatePlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<GameState>()
-            // Temporary: no menu or game over screen yet.
-            .add_systems(OnEnter(GameState::Menu), || {
-                info!("Menu: press Enter to start")
-            })
+            // Temporary: no game over screen yet.
             .add_systems(OnEnter(GameState::GameOver), |score: Res<Score>| {
                 info!("Game over! Score: {}. Press Enter", score.0)
             })
