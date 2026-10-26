@@ -3,18 +3,26 @@
 use bevy::prelude::*;
 
 use crate::movement::AngularVelocity;
-use crate::score::Score;
+use crate::score::{Lives, Score};
 use crate::state::GameState;
 
 const TEXT_COLOR: Color = Color::srgb(0.91, 0.925, 0.957); // #E8ECF4
 const TEXT_SECONDARY: Color = Color::srgb(0.541, 0.58, 0.659); // #8A94A8
 const TEXT_ACCENT: Color = Color::srgb(1.0, 0.82, 0.4); // #FFD166
 const HUD_MARGIN: f32 = 24.0;
+/// The life icon is 33 x 26 pixels: shown at its original size.
+const LIFE_ICON_SIZE: Vec2 = Vec2::new(33.0, 26.0);
 /// The menu ship is drawn bigger than in game.
 const MENU_SHIP_SCALE: f32 = 1.6;
 
 #[derive(Component)]
 struct HudScore;
+
+#[derive(Component)]
+struct HudLives;
+
+#[derive(Component)]
+struct LifeIcon;
 
 pub struct UiPlugin;
 
@@ -24,8 +32,10 @@ impl Plugin for UiPlugin {
             .add_systems(OnEnter(GameState::Playing), spawn_hud)
             .add_systems(
                 Update,
-                update_score_text
-                    .run_if(resource_changed::<Score>)
+                (
+                    update_score_text.run_if(resource_changed::<Score>),
+                    update_life_icons.run_if(resource_changed::<Lives>),
+                )
                     .run_if(in_state(GameState::Playing)),
             );
     }
@@ -104,8 +114,46 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
         },
         DespawnOnExit(GameState::Playing),
     ));
+
+    // Lives, top right. The icons are added by `update_life_icons`.
+    commands.spawn((
+        HudLives,
+        Node {
+            position_type: PositionType::Absolute,
+            right: Val::Px(HUD_MARGIN),
+            top: Val::Px(HUD_MARGIN),
+            column_gap: Val::Px(8.0),
+            ..default()
+        },
+        DespawnOnExit(GameState::Playing),
+    ));
 }
 
 fn update_score_text(score: Res<Score>, mut text: Single<&mut Text, With<HudScore>>) {
     text.0 = format!("SCORE {:06}", score.0);
+}
+
+/// Rebuilds the row of ship icons when the number of lives changes.
+fn update_life_icons(
+    mut commands: Commands,
+    lives: Res<Lives>,
+    asset_server: Res<AssetServer>,
+    container: Single<Entity, With<HudLives>>,
+    icons: Query<Entity, With<LifeIcon>>,
+) {
+    for icon in &icons {
+        commands.entity(icon).despawn();
+    }
+    for _ in 0..lives.0 {
+        commands.spawn((
+            LifeIcon,
+            ImageNode::new(asset_server.load("sprites/life_icon.png")),
+            Node {
+                width: Val::Px(LIFE_ICON_SIZE.x),
+                height: Val::Px(LIFE_ICON_SIZE.y),
+                ..default()
+            },
+            ChildOf(*container),
+        ));
+    }
 }
