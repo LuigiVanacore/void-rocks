@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 
+use crate::asteroid::Wave;
 use crate::movement::AngularVelocity;
 use crate::score::{Lives, Score};
 use crate::state::GameState;
@@ -24,6 +25,9 @@ struct HudLives;
 #[derive(Component)]
 struct LifeIcon;
 
+#[derive(Component)]
+struct WaveBanner;
+
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
@@ -35,6 +39,7 @@ impl Plugin for UiPlugin {
                 (
                     update_score_text.run_if(resource_changed::<Score>),
                     update_life_icons.run_if(resource_changed::<Lives>),
+                    update_wave_banner,
                 )
                     .run_if(in_state(GameState::Playing)),
             );
@@ -127,6 +132,16 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
         },
         DespawnOnExit(GameState::Playing),
     ));
+
+    // Wave banner, centered, shown only between waves.
+    commands.spawn((
+        centered_column(GameState::Playing),
+        children![(
+            text("", &font, 56.0, TEXT_ACCENT),
+            WaveBanner,
+            Visibility::Hidden
+        )],
+    ));
 }
 
 fn update_score_text(score: Res<Score>, mut text: Single<&mut Text, With<HudScore>>) {
@@ -156,4 +171,19 @@ fn update_life_icons(
             ChildOf(*container),
         ));
     }
+}
+
+fn update_wave_banner(
+    wave: Res<Wave>,
+    banner: Single<(&mut Text, &mut Visibility), With<WaveBanner>>,
+) {
+    let (mut banner_text, mut banner_visibility) = banner.into_inner();
+
+    if wave.countdown.is_none() {
+        *banner_visibility = Visibility::Hidden;
+        return;
+    }
+
+    banner_text.0 = format!("WAVE {}", wave.number);
+    *banner_visibility = Visibility::Inherited;
 }
