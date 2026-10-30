@@ -187,8 +187,8 @@ fn update_life_icons(
 
 fn update_wave_banner(
     wave: Res<Wave>,
-    banner: Single<(&mut Text, &mut Visibility), With<WaveBanner>>,
-    bonus: Single<(&mut Text, &mut Visibility), With<WaveBonusText>>,
+    banner: Single<(&mut Text, &mut Visibility), (With<WaveBanner>, Without<WaveBonusText>)>,
+    bonus: Single<(&mut Text, &mut Visibility), (With<WaveBonusText>, Without<WaveBanner>)>,
 ) {
     let (mut banner_text, mut banner_visibility) = banner.into_inner();
     let (mut bonus_text, mut bonus_visibility) = bonus.into_inner();
