@@ -33,6 +33,10 @@ struct WaveBanner;
 #[derive(Component)]
 struct WaveBonusText;
 
+/// Text that slowly fades in and out ("Press ENTER").
+#[derive(Component)]
+struct Blink;
+
 pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
@@ -51,7 +55,8 @@ impl Plugin for UiPlugin {
                     update_wave_banner,
                 )
                     .run_if(in_state(GameState::Playing)),
-            );
+            )
+            .add_systems(Update, blink_text);
     }
 }
 
@@ -93,7 +98,7 @@ fn spawn_menu(mut commands: Commands, asset_server: Res<AssetServer>) {
                 height: Val::Px(180.0),
                 ..default()
             },
-            text("Press ENTER to start", font, 32.0, TEXT_ACCENT),
+            (text("Press ENTER to start", font, 32.0, TEXT_ACCENT), Blink),
             text(
                 "LEFT / RIGHT rotate    UP thrust    SPACE fire    P pause",
                 thin,
@@ -246,7 +251,18 @@ fn spawn_game_over(
                 32.0,
                 TEXT_ACCENT
             ),
-            text("Press ENTER to continue", font, 28.0, TEXT_ACCENT),
+            (
+                text("Press ENTER to continue", font, 28.0, TEXT_ACCENT),
+                Blink
+            ),
         ],
     ));
+}
+
+/// Uses the real clock, so the text keeps blinking while the game is paused.
+fn blink_text(time: Res<Time<Real>>, mut query: Query<&mut TextColor, With<Blink>>) {
+    let alpha = 0.6 + 0.4 * (time.elapsed_secs() * 3.0).sin();
+    for mut color in &mut query {
+        color.0.set_alpha(alpha);
+    }
 }
