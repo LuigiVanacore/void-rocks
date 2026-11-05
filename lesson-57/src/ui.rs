@@ -1,12 +1,12 @@
-//! User interface: menu, HUD (score, lives, wave banner) and game over
-//! screen.
+//! User interface: menu, HUD (score, lives, wave banner), pause and
+//! game over screens.
 
 use bevy::prelude::*;
 
 use crate::asteroid::Wave;
 use crate::movement::AngularVelocity;
 use crate::score::{HighScore, Lives, Score, update_high_score, wave_bonus};
-use crate::state::GameState;
+use crate::state::{GameState, PauseState};
 
 const TEXT_COLOR: Color = Color::srgb(0.91, 0.925, 0.957); // #E8ECF4
 const TEXT_SECONDARY: Color = Color::srgb(0.541, 0.58, 0.659); // #8A94A8
@@ -43,6 +43,7 @@ impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(OnEnter(GameState::Menu), spawn_menu)
             .add_systems(OnEnter(GameState::Playing), spawn_hud)
+            .add_systems(OnEnter(PauseState::Paused), spawn_pause_screen)
             .add_systems(
                 OnEnter(GameState::GameOver),
                 spawn_game_over.after(update_high_score),
@@ -162,6 +163,23 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
                 WaveBonusText,
                 Visibility::Hidden
             ),
+        ],
+    ));
+}
+
+/// A dark overlay with "PAUSED", removed automatically when the pause ends.
+fn spawn_pause_screen(mut commands: Commands, asset_server: Res<AssetServer>) {
+    let font = asset_server.load("fonts/future.ttf");
+    let thin = asset_server.load("fonts/future_thin.ttf");
+    commands.spawn((
+        centered_column(GameState::Playing),
+        // Despawned on resume, but also when leaving `Playing` (Escape).
+        DespawnOnExit(PauseState::Paused),
+        BackgroundColor(Color::BLACK.with_alpha(0.5)),
+        children![
+            text("PAUSED", &font, 72.0, TEXT_COLOR),
+            (text("Press P to resume", &font, 28.0, TEXT_ACCENT), Blink),
+            text("ESC back to menu", &thin, 22.0, TEXT_SECONDARY),
         ],
     ));
 }
