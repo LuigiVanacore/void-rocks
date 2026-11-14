@@ -3,6 +3,7 @@
 
 use bevy::prelude::*;
 
+use crate::assets::GameAssets;
 use crate::asteroid::Wave;
 use crate::movement::AngularVelocity;
 use crate::score::{HighScore, Lives, Score, update_high_score, wave_bonus};
@@ -86,10 +87,8 @@ fn centered_column(state: GameState) -> impl Bundle {
     )
 }
 
-fn spawn_menu(mut commands: Commands, asset_server: Res<AssetServer>) {
-    let font = asset_server.load("fonts/future.ttf");
-    let thin = asset_server.load("fonts/future_thin.ttf");
-    let (font, thin) = (&font, &thin);
+fn spawn_menu(mut commands: Commands, assets: Res<GameAssets>) {
+    let (font, thin) = (&assets.font, &assets.font_thin);
     commands.spawn((
         centered_column(GameState::Menu),
         children![
@@ -112,20 +111,17 @@ fn spawn_menu(mut commands: Commands, asset_server: Res<AssetServer>) {
     // A big ship spinning slowly behind the menu. It reuses the same
     // AngularVelocity component as the asteroids: no new system needed.
     commands.spawn((
-        Sprite::from_image(asset_server.load("sprites/ship.png")),
+        Sprite::from_image(assets.ship.clone()),
         Transform::from_xyz(0.0, 10.0, 2.0).with_scale(Vec3::splat(MENU_SHIP_SCALE)),
         AngularVelocity(0.6),
         DespawnOnExit(GameState::Menu),
     ));
 }
 
-fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
-    let font = asset_server.load("fonts/future.ttf");
-    let thin = asset_server.load("fonts/future_thin.ttf");
-
+fn spawn_hud(mut commands: Commands, assets: Res<GameAssets>) {
     // Score, top left.
     commands.spawn((
-        text("SCORE 000000", &font, 32.0, TEXT_COLOR),
+        text("SCORE 000000", &assets.font, 32.0, TEXT_COLOR),
         HudScore,
         Node {
             position_type: PositionType::Absolute,
@@ -154,12 +150,12 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
         centered_column(GameState::Playing),
         children![
             (
-                text("", &font, 56.0, TEXT_ACCENT),
+                text("", &assets.font, 56.0, TEXT_ACCENT),
                 WaveBanner,
                 Visibility::Hidden
             ),
             (
-                text("", &thin, 28.0, TEXT_COLOR),
+                text("", &assets.font_thin, 28.0, TEXT_COLOR),
                 WaveBonusText,
                 Visibility::Hidden
             ),
@@ -168,18 +164,19 @@ fn spawn_hud(mut commands: Commands, asset_server: Res<AssetServer>) {
 }
 
 /// A dark overlay with "PAUSED", removed automatically when the pause ends.
-fn spawn_pause_screen(mut commands: Commands, asset_server: Res<AssetServer>) {
-    let font = asset_server.load("fonts/future.ttf");
-    let thin = asset_server.load("fonts/future_thin.ttf");
+fn spawn_pause_screen(mut commands: Commands, assets: Res<GameAssets>) {
     commands.spawn((
         centered_column(GameState::Playing),
         // Despawned on resume, but also when leaving `Playing` (Escape).
         DespawnOnExit(PauseState::Paused),
         BackgroundColor(Color::BLACK.with_alpha(0.5)),
         children![
-            text("PAUSED", &font, 72.0, TEXT_COLOR),
-            (text("Press P to resume", &font, 28.0, TEXT_ACCENT), Blink),
-            text("ESC back to menu", &thin, 22.0, TEXT_SECONDARY),
+            text("PAUSED", &assets.font, 72.0, TEXT_COLOR),
+            (
+                text("Press P to resume", &assets.font, 28.0, TEXT_ACCENT),
+                Blink
+            ),
+            text("ESC back to menu", &assets.font_thin, 22.0, TEXT_SECONDARY),
         ],
     ));
 }
@@ -192,7 +189,7 @@ fn update_score_text(score: Res<Score>, mut text: Single<&mut Text, With<HudScor
 fn update_life_icons(
     mut commands: Commands,
     lives: Res<Lives>,
-    asset_server: Res<AssetServer>,
+    assets: Res<GameAssets>,
     container: Single<Entity, With<HudLives>>,
     icons: Query<Entity, With<LifeIcon>>,
 ) {
@@ -202,7 +199,7 @@ fn update_life_icons(
     for _ in 0..lives.0 {
         commands.spawn((
             LifeIcon,
-            ImageNode::new(asset_server.load("sprites/life_icon.png")),
+            ImageNode::new(assets.life_icon.clone()),
             Node {
                 width: Val::Px(LIFE_ICON_SIZE.x),
                 height: Val::Px(LIFE_ICON_SIZE.y),
@@ -242,15 +239,13 @@ fn update_wave_banner(
 
 fn spawn_game_over(
     mut commands: Commands,
-    asset_server: Res<AssetServer>,
+    assets: Res<GameAssets>,
     score: Res<Score>,
     high_score: Res<HighScore>,
 ) {
     // `update_high_score` already ran: a new record means score == high score.
     let new_record = score.0 > 0 && score.0 == high_score.0;
-    let font = asset_server.load("fonts/future.ttf");
-    let thin = asset_server.load("fonts/future_thin.ttf");
-    let (font, thin) = (&font, &thin);
+    let (font, thin) = (&assets.font, &assets.font_thin);
 
     commands.spawn((
         centered_column(GameState::GameOver),

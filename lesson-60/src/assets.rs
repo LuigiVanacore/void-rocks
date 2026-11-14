@@ -1,4 +1,7 @@
 //! All asset handles in one resource, loaded once when the app starts.
+//!
+//! Graphics, fonts and sounds come from Kenney's "Space Shooter Redux"
+//! pack (CC0), see `CREDITS.md`.
 
 use bevy::prelude::*;
 
@@ -30,6 +33,9 @@ pub struct GameAssets {
     pub laser: Handle<Image>,
     /// One entry per rock family (see `asteroid::RockFamily`).
     pub rocks: [RockTextures; 2],
+    pub life_icon: Handle<Image>,
+    pub font: Handle<Font>,
+    pub font_thin: Handle<Font>,
 }
 
 /// `FromWorld` lets Bevy build the resource using other resources,
@@ -47,6 +53,9 @@ impl FromWorld for GameAssets {
                 RockTextures::load(server, "grey"),
                 RockTextures::load(server, "brown"),
             ],
+            life_icon: server.load("sprites/life_icon.png"),
+            font: server.load("fonts/future.ttf"),
+            font_thin: server.load("fonts/future_thin.ttf"),
         }
     }
 }
