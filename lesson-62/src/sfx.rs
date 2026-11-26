@@ -6,8 +6,9 @@ use bevy::prelude::*;
 
 use crate::assets::GameAssets;
 use crate::asteroid::AsteroidSize;
-use crate::collision::AsteroidDestroyed;
+use crate::collision::{AsteroidDestroyed, ShipDestroyed};
 use crate::schedule::GameSet;
+use crate::state::GameState;
 
 /// Large asteroids reuse the explosion sound, played slower (lower pitch).
 const LARGE_EXPLOSION_SPEED: f32 = 0.6;
@@ -16,7 +17,12 @@ pub struct SfxPlugin;
 
 impl Plugin for SfxPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, play_asteroid_explosion.in_set(GameSet::Response));
+        app.add_systems(OnExit(GameState::Menu), play_start)
+            .add_systems(OnEnter(GameState::GameOver), play_game_over)
+            .add_systems(
+                Update,
+                (play_asteroid_explosion, play_ship_explosion).in_set(GameSet::Response),
+            );
     }
 }
 
@@ -39,4 +45,30 @@ fn play_asteroid_explosion(
         };
         play(&mut commands, &assets.sfx_explosion, settings);
     }
+}
+
+fn play_ship_explosion(
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    mut messages: MessageReader<ShipDestroyed>,
+) {
+    for _ in messages.read() {
+        play(
+            &mut commands,
+            &assets.sfx_ship_explode,
+            PlaybackSettings::DESPAWN,
+        );
+    }
+}
+
+fn play_start(mut commands: Commands, assets: Res<GameAssets>) {
+    play(&mut commands, &assets.sfx_start, PlaybackSettings::DESPAWN);
+}
+
+fn play_game_over(mut commands: Commands, assets: Res<GameAssets>) {
+    play(
+        &mut commands,
+        &assets.sfx_game_over,
+        PlaybackSettings::DESPAWN,
+    );
 }

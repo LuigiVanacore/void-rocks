@@ -37,6 +37,9 @@ pub struct GameAssets {
     pub font: Handle<Font>,
     pub font_thin: Handle<Font>,
     pub sfx_explosion: Handle<AudioSource>,
+    pub sfx_ship_explode: Handle<AudioSource>,
+    pub sfx_game_over: Handle<AudioSource>,
+    pub sfx_start: Handle<AudioSource>,
 }
 
 /// `FromWorld` lets Bevy build the resource using other resources,
@@ -58,6 +61,9 @@ impl FromWorld for GameAssets {
             font: server.load("fonts/future.ttf"),
             font_thin: server.load("fonts/future_thin.ttf"),
             sfx_explosion: server.load("audio/explosion.ogg"),
+            sfx_ship_explode: server.load("audio/ship_explode.ogg"),
+            sfx_game_over: server.load("audio/game_over.ogg"),
+            sfx_start: server.load("audio/start.ogg"),
         }
     }
 }
