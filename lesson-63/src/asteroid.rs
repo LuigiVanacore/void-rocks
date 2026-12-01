@@ -125,6 +125,10 @@ pub struct Wave {
     pub countdown: Option<Timer>,
 }
 
+/// Sent when a new wave is announced.
+#[derive(Message)]
+pub struct WaveStarted;
+
 /// Sent when the last asteroid of a wave is destroyed.
 #[derive(Message, Debug, Clone, Copy)]
 pub struct WaveCleared {
@@ -137,6 +141,7 @@ pub struct AsteroidPlugin;
 impl Plugin for AsteroidPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Wave>()
+            .add_message::<WaveStarted>()
             .add_message::<WaveCleared>()
             .add_systems(OnEnter(GameState::Playing), reset_waves)
             .add_systems(
@@ -196,6 +201,7 @@ fn update_waves(
     asteroids: Query<(), With<Asteroid>>,
     ship: Query<&Transform, With<Player>>,
     window: Single<&Window, With<PrimaryWindow>>,
+    mut wave_started: MessageWriter<WaveStarted>,
     mut wave_cleared: MessageWriter<WaveCleared>,
 ) {
     match wave.countdown.as_mut() {
@@ -209,6 +215,7 @@ fn update_waves(
                 }
                 wave.number += 1;
                 wave.countdown = Some(Timer::from_seconds(WAVE_PAUSE_SECS, TimerMode::Once));
+                wave_started.write(WaveStarted);
             }
         }
         Some(countdown) => {

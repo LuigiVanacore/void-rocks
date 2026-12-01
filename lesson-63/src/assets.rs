@@ -39,6 +39,8 @@ pub struct GameAssets {
     pub sfx_laser: Handle<AudioSource>,
     pub sfx_explosion: Handle<AudioSource>,
     pub sfx_ship_explode: Handle<AudioSource>,
+    pub sfx_shield_up: Handle<AudioSource>,
+    pub sfx_wave_start: Handle<AudioSource>,
     pub sfx_game_over: Handle<AudioSource>,
     pub sfx_start: Handle<AudioSource>,
 }
@@ -64,6 +66,8 @@ impl FromWorld for GameAssets {
             sfx_laser: server.load("audio/laser.ogg"),
             sfx_explosion: server.load("audio/explosion.ogg"),
             sfx_ship_explode: server.load("audio/ship_explode.ogg"),
+            sfx_shield_up: server.load("audio/shield_up.ogg"),
+            sfx_wave_start: server.load("audio/wave_start.ogg"),
             sfx_game_over: server.load("audio/game_over.ogg"),
             sfx_start: server.load("audio/start.ogg"),
         }

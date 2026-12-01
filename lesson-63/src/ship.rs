@@ -63,6 +63,10 @@ pub struct FireCooldown(pub Timer);
 #[derive(Component)]
 pub struct Invulnerable(pub Timer);
 
+/// Sent when the ship gets its temporary shield (used for the sound effect).
+#[derive(Message)]
+pub struct ShieldRaised;
+
 /// Running while the ship is destroyed and waiting to respawn.
 #[derive(Resource, Default)]
 pub struct RespawnTimer(pub Option<Timer>);
@@ -72,6 +76,7 @@ pub struct ShipPlugin;
 impl Plugin for ShipPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<RespawnTimer>()
+            .add_message::<ShieldRaised>()
             .add_systems(OnEnter(GameState::Playing), start_ship)
             .add_systems(
                 Update,
@@ -254,6 +259,7 @@ fn tick_respawn(
     lives: Res<Lives>,
     mut respawn: ResMut<RespawnTimer>,
     mut next_state: ResMut<NextState<GameState>>,
+    mut shield_raised: MessageWriter<ShieldRaised>,
 ) {
     let Some(timer) = respawn.0.as_mut() else {
         return;
@@ -266,6 +272,7 @@ fn tick_respawn(
     respawn.0 = None;
     if lives.0 > 0 {
         spawn_ship(&mut commands, &assets, lives.0, true);
+        shield_raised.write(ShieldRaised);
     } else {
         next_state.set(GameState::GameOver);
     }
