@@ -1,0 +1,66 @@
+//! Visual effects: explosion particles.
+
+use std::f32::consts::TAU;
+
+use bevy::prelude::*;
+
+use crate::assets::GameAssets;
+use crate::asteroid::pick;
+use crate::collision::AsteroidDestroyed;
+use crate::lifetime::Lifetime;
+use crate::movement::Velocity;
+use crate::schedule::GameSet;
+
+const PARTICLE_Z: f32 = 3.0;
+const SPARK_START_COLOR: Color = Color::srgb(1.0, 0.82, 0.4); // #FFD166
+
+/// Parameters of one explosion.
+struct Burst {
+    sparks: usize,
+    speed: (f32, f32),
+    lifetime: (f32, f32),
+}
+
+pub struct EffectsPlugin;
+
+impl Plugin for EffectsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Update, asteroid_explosions.in_set(GameSet::Response));
+    }
+}
+
+/// Spawns the sparks of one burst, flying away from `position` in random directions.
+fn spawn_sparks(commands: &mut Commands, assets: &GameAssets, position: Vec2, burst: &Burst) {
+    for _ in 0..burst.sparks {
+        let direction = Vec2::from_angle(rand::random_range(0.0..TAU));
+        let speed = rand::random_range(burst.speed.0..burst.speed.1);
+        let start_scale = rand::random_range(0.3..0.6);
+
+        commands.spawn((
+            Sprite {
+                image: pick(&assets.sparks).clone(),
+                color: SPARK_START_COLOR,
+                ..default()
+            },
+            Transform::from_translation(position.extend(PARTICLE_Z))
+                .with_scale(Vec3::splat(start_scale)),
+            Velocity(direction * speed),
+            Lifetime::from_seconds(rand::random_range(burst.lifetime.0..burst.lifetime.1)),
+        ));
+    }
+}
+
+fn asteroid_explosions(
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    mut messages: MessageReader<AsteroidDestroyed>,
+) {
+    for message in messages.read() {
+        let burst = Burst {
+            sparks: 14,
+            speed: (60.0, 200.0),
+            lifetime: (0.5, 0.8),
+        };
+        spawn_sparks(&mut commands, &assets, message.position, &burst);
+    }
+}
