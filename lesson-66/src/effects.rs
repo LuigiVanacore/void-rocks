@@ -13,6 +13,16 @@ use crate::schedule::GameSet;
 
 const PARTICLE_Z: f32 = 3.0;
 const SPARK_START_COLOR: Color = Color::srgb(1.0, 0.82, 0.4); // #FFD166
+const SPARK_END_COLOR: Color = Color::srgb(1.0, 0.549, 0.259); // #FF8C42
+
+/// A short-lived effect sprite: it shrinks, changes color and fades out
+/// during its `Lifetime`. Used for sparks, rock debris and impact flashes.
+#[derive(Component)]
+pub struct Particle {
+    pub start_scale: f32,
+    pub start_color: Color,
+    pub end_color: Color,
+}
 
 /// Parameters of one explosion.
 struct Burst {
@@ -28,7 +38,8 @@ impl Plugin for EffectsPlugin {
         app.add_systems(
             Update,
             (asteroid_explosions, ship_explosions).in_set(GameSet::Response),
-        );
+        )
+        .add_systems(Update, update_particles);
     }
 }
 
@@ -40,6 +51,11 @@ fn spawn_sparks(commands: &mut Commands, assets: &GameAssets, position: Vec2, bu
         let start_scale = rand::random_range(0.3..0.6);
 
         commands.spawn((
+            Particle {
+                start_scale,
+                start_color: SPARK_START_COLOR,
+                end_color: SPARK_END_COLOR,
+            },
             Sprite {
                 image: pick(&assets.sparks).clone(),
                 color: SPARK_START_COLOR,
@@ -87,5 +103,17 @@ fn ship_explosions(
             lifetime: (0.6, 1.0),
         };
         spawn_sparks(&mut commands, &assets, message.position, &burst);
+    }
+}
+
+/// Particles shrink, change color and fade out as their lifetime runs out.
+fn update_particles(mut query: Query<(&Particle, &Lifetime, &mut Transform, &mut Sprite)>) {
+    for (particle, lifetime, mut transform, mut sprite) in &mut query {
+        let progress = lifetime.0.fraction(); // 0.0 at spawn, 1.0 at the end
+        transform.scale = Vec3::splat(particle.start_scale * (1.0 - progress));
+        sprite.color = particle
+            .start_color
+            .mix(&particle.end_color, progress)
+            .with_alpha(1.0 - progress);
     }
 }
