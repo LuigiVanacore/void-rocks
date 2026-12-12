@@ -1,4 +1,5 @@
-//! Visual effects: explosion particles and laser impact flashes.
+//! Visual effects: explosion particles, rock debris and laser impact
+//! flashes.
 
 use std::f32::consts::TAU;
 
@@ -8,7 +9,7 @@ use crate::assets::GameAssets;
 use crate::asteroid::{AsteroidSize, pick};
 use crate::collision::{AsteroidDestroyed, ShipDestroyed};
 use crate::lifetime::Lifetime;
-use crate::movement::Velocity;
+use crate::movement::{AngularVelocity, Velocity};
 use crate::schedule::GameSet;
 
 const PARTICLE_Z: f32 = 3.0;
@@ -17,6 +18,9 @@ const SPARK_END_COLOR: Color = Color::srgb(1.0, 0.549, 0.259); // #FF8C42
 
 const IMPACT_FLASH_SCALE: f32 = 0.6;
 const IMPACT_FLASH_SECS: f32 = 0.15;
+
+const DEBRIS_SPEED: (f32, f32) = (40.0, 140.0);
+const DEBRIS_LIFETIME: (f32, f32) = (0.6, 1.1);
 
 /// A short-lived effect sprite: it shrinks, changes color and fades out
 /// during its `Lifetime`. Used for sparks, rock debris and impact flashes.
@@ -30,6 +34,7 @@ pub struct Particle {
 /// Parameters of one explosion.
 struct Burst {
     sparks: usize,
+    debris: usize,
     speed: (f32, f32),
     lifetime: (f32, f32),
 }
@@ -72,6 +77,36 @@ fn spawn_sparks(commands: &mut Commands, assets: &GameAssets, position: Vec2, bu
     }
 }
 
+/// Spawns small spinning rock pieces. They reuse the same `Velocity` and
+/// `AngularVelocity` components as the asteroids: they move for free.
+fn spawn_debris(
+    commands: &mut Commands,
+    debris_textures: &[Handle<Image>],
+    position: Vec2,
+    count: usize,
+) {
+    for _ in 0..count {
+        let direction = Vec2::from_angle(rand::random_range(0.0..TAU));
+        let speed = rand::random_range(DEBRIS_SPEED.0..DEBRIS_SPEED.1);
+        let start_scale = rand::random_range(0.6..1.0);
+
+        commands.spawn((
+            Particle {
+                start_scale,
+                start_color: Color::WHITE,
+                end_color: Color::WHITE,
+            },
+            Sprite::from_image(pick(debris_textures).clone()),
+            Transform::from_translation(position.extend(PARTICLE_Z))
+                .with_rotation(Quat::from_rotation_z(rand::random_range(0.0..TAU)))
+                .with_scale(Vec3::splat(start_scale)),
+            Velocity(direction * speed),
+            AngularVelocity(rand::random_range(-4.0..4.0)),
+            Lifetime::from_seconds(rand::random_range(DEBRIS_LIFETIME.0..DEBRIS_LIFETIME.1)),
+        ));
+    }
+}
+
 /// A quick flash where the laser hit the rock.
 fn spawn_impact_flash(commands: &mut Commands, assets: &GameAssets, position: Vec2) {
     commands.spawn((
@@ -96,17 +131,27 @@ fn asteroid_explosions(
         let burst = match message.asteroid.size {
             AsteroidSize::Large => Burst {
                 sparks: 14,
+                debris: 5,
                 speed: (60.0, 200.0),
                 lifetime: (0.5, 0.8),
             },
             AsteroidSize::Medium | AsteroidSize::Small => Burst {
                 sparks: 8,
+                debris: 3,
                 speed: (60.0, 180.0),
                 lifetime: (0.4, 0.7),
             },
         };
+        // Debris has the same color as the rock it comes from.
+        let debris_textures = &message.asteroid.family.textures(&assets).tiny;
         spawn_impact_flash(&mut commands, &assets, message.impact);
         spawn_sparks(&mut commands, &assets, message.position, &burst);
+        spawn_debris(
+            &mut commands,
+            debris_textures,
+            message.position,
+            burst.debris,
+        );
     }
 }
 
@@ -118,6 +163,7 @@ fn ship_explosions(
     for message in messages.read() {
         let burst = Burst {
             sparks: 24,
+            debris: 0,
             speed: (80.0, 260.0),
             lifetime: (0.6, 1.0),
         };

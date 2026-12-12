@@ -10,6 +10,8 @@ pub struct RockTextures {
     pub large: [Handle<Image>; 4],
     pub medium: [Handle<Image>; 2],
     pub small: [Handle<Image>; 2],
+    /// Tiny pieces, used as debris when a rock explodes.
+    pub tiny: [Handle<Image>; 2],
 }
 
 impl RockTextures {
@@ -19,6 +21,7 @@ impl RockTextures {
             large: [1, 2, 3, 4].map(|n| server.load(path("large", n))),
             medium: [1, 2].map(|n| server.load(path("medium", n))),
             small: [1, 2].map(|n| server.load(path("small", n))),
+            tiny: [1, 2].map(|n| server.load(path("tiny", n))),
         }
     }
 }
