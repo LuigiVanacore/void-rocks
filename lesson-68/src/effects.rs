@@ -26,6 +26,8 @@ const DEBRIS_LIFETIME: (f32, f32) = (0.6, 1.1);
 /// so the screen shake never shows an empty border.
 const BACKGROUND_SIZE: Vec2 = Vec2::new(1400.0, 840.0);
 const BACKGROUND_Z: f32 = -10.0;
+const STAR_COUNT: usize = 60;
+const STAR_Z: f32 = -9.0;
 
 /// A short-lived effect sprite: it shrinks, changes color and fades out
 /// during its `Lifetime`. Used for sparks, rock debris and impact flashes.
@@ -34,6 +36,14 @@ pub struct Particle {
     pub start_scale: f32,
     pub start_color: Color,
     pub end_color: Color,
+}
+
+/// Background star that slowly pulses.
+#[derive(Component)]
+pub struct Twinkle {
+    pub base_alpha: f32,
+    pub phase: f32,
+    pub speed: f32,
 }
 
 /// Parameters of one explosion.
@@ -53,7 +63,7 @@ impl Plugin for EffectsPlugin {
                 Update,
                 (asteroid_explosions, ship_explosions).in_set(GameSet::Response),
             )
-            .add_systems(Update, update_particles);
+            .add_systems(Update, (update_particles, twinkle_stars));
     }
 }
 
@@ -205,4 +215,36 @@ fn spawn_background(mut commands: Commands, assets: Res<GameAssets>) {
         },
         Transform::from_xyz(0.0, 0.0, BACKGROUND_Z),
     ));
+
+    // A few twinkling sparkles on top of the static stars of the tile.
+    let half_size = BACKGROUND_SIZE / 2.0;
+    for _ in 0..STAR_COUNT {
+        let base_alpha = rand::random_range(0.2..0.6);
+        commands.spawn((
+            Twinkle {
+                base_alpha,
+                phase: rand::random_range(0.0..TAU),
+                speed: rand::random_range(0.5..2.0),
+            },
+            Sprite {
+                image: pick(&assets.sparks).clone(),
+                color: Color::WHITE.with_alpha(base_alpha),
+                ..default()
+            },
+            Transform::from_xyz(
+                rand::random_range(-half_size.x..half_size.x),
+                rand::random_range(-half_size.y..half_size.y),
+                STAR_Z,
+            )
+            .with_scale(Vec3::splat(rand::random_range(0.15..0.35))),
+        ));
+    }
+}
+
+fn twinkle_stars(time: Res<Time>, mut query: Query<(&Twinkle, &mut Sprite)>) {
+    let t = time.elapsed_secs();
+    for (twinkle, mut sprite) in &mut query {
+        let wave = (t * twinkle.speed + twinkle.phase).sin() * 0.5 + 0.5; // 0.0..1.0
+        sprite.color = Color::WHITE.with_alpha(twinkle.base_alpha * (0.5 + 0.5 * wave));
+    }
 }
